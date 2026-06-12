@@ -1,0 +1,87 @@
+# vLLM 0.21 — Llama 3.1 70B Instruct, AWQ 4-bit, 1 GPU per replica (config C/D)
+# Node group: p5.4xlarge (1x H100 80GB), us-east-1
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vllm-llama70b-awq
+  namespace: inference
+spec:
+  # replica count is owned by KEDA — see keda-scaledobject.yaml
+  selector:
+    matchLabels:
+      app: vllm-llama70b-awq
+  template:
+    metadata:
+      labels:
+        app: vllm-llama70b-awq
+      annotations:
+        cluster-autoscaler.kubernetes.io/safe-to-evict: "false"
+    spec:
+      terminationGracePeriodSeconds: 300
+      containers:
+        - name: vllm
+          image: vllm/vllm-openai:v0.21.0
+          args:
+            - --model=hugging-quants/Meta-Llama-3.1-70B-Instruct-AWQ-INT4
+            - --quantization=awq_marlin
+            - --max-num-seqs=48
+            - --max-model-len=8192
+            - --gpu-memory-utilization=0.92
+            - --enable-prefix-caching
+          ports:
+            - containerPort: 8000
+          resources:
+            limits:
+              nvidia.com/gpu: "1"
+          # /health returns 200 before the model can serve — liveness only
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 120
+            periodSeconds: 30
+          # readiness gates on a real 1-token inference (kills "ghost capacity")
+          readinessProbe:
+            exec:
+              command:
+                - python3
+                - -c
+                - |
+                  import urllib.request, json, sys
+                  req = urllib.request.Request(
+                      "http://localhost:8000/v1/completions",
+                      data=json.dumps({"model": "hugging-quants/Meta-Llama-3.1-70B-Instruct-AWQ-INT4",
+                                       "prompt": "ping", "max_tokens": 1}).encode(),
+                      headers={"Content-Type": "application/json"})
+                  sys.exit(0 if urllib.request.urlopen(req, timeout=5).status == 200 else 1)
+            initialDelaySeconds: 60
+            periodSeconds: 10
+            failureThreshold: 30
+          # drain in-flight generations before dying (spot reclaim / scale-down)
+          lifecycle:
+            preStop:
+              exec:
+                command:
+                  - /bin/sh
+                  - -c
+                  - |
+                    while curl -s localhost:8000/metrics | grep -q 'vllm:num_requests_running{.*} [^0]'; do
+                      sleep 5
+                    done
+      nodeSelector:
+        node.kubernetes.io/instance-type: p5.4xlarge
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Exists
+          effect: NoSchedule
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: vllm-llama70b-awq
+  namespace: inference
+spec:
+  minAvailable: 80%
+  selector:
+    matchLabels:
+      app: vllm-llama70b-awq

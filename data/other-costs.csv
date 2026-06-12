@@ -1,0 +1,10 @@
+line_item,configs_b_c_usd,config_d_usd,note
+EKS control plane,73.0,73.0,
+NAT gateway + inter-AZ data transfer,1180.0,1395.0,
+"EBS gp3 (node volumes, prometheus)",640.0,660.0,
+"S3 (model weights, 2 versions)",95.0,95.0,
+Load balancer (NLB),210.0,210.0,
+CloudWatch logs + metrics,412.0,442.0,
+ECR storage + pulls,90.0,125.0,
+"Route53, Secrets Manager, misc",400.0,400.0,
+TOTAL,3100.0,3400.0,config D higher: spot churn = more cross-AZ rebalancing + image pulls

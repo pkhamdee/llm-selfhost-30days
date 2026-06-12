@@ -1,0 +1,6 @@
+config,compute_usd,other_usd,total_usd,cost_per_1m_tokens,vs_api_pct,availability_pct
+A: OpenAI API (baseline),0,0,47200,5.2,0,99.99
+B: self-host FP16 on-demand,98400,3100,101500,11.18,115,
+C: self-host AWQ on-demand,61500,3100,64600,7.12,37,
+D: self-host AWQ + 60% spot,29200,3400,32600,3.59,-31,99.7
+Hybrid: 70% tier-1 (D) + 30% API,30640,14160,44800,4.93,-5,99.94

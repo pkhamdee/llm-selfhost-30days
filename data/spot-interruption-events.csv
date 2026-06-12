@@ -1,0 +1,5 @@
+timestamp_utc,nodes_reclaimed,gpus_lost,drain_completed,duration_degraded_min,traffic_shed_to_api_pct,est_api_spillover_usd,notes
+2026-05-19T14:23:00Z,3,3,yes,11,50,96.4,us-east-1c capacity event; KEDA replaced in 9 min
+2026-05-22T09:47:00Z,2,2,yes,7,50,61.2,price spike >2x triggered cost-aware shift first
+2026-05-26T15:02:00Z,4,4,partial,19,50,158.75,1 node killed before drain finished; 0.4% requests truncated
+2026-05-29T13:31:00Z,2,2,yes,8,50,71.1,replacement landed in different AZ; +cross-AZ traffic

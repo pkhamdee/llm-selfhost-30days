@@ -1,0 +1,28 @@
+# LiteLLM 1.88 gateway — hybrid routing (tier 1: self-hosted vLLM, tier 2: OpenAI)
+# The two custom hooks referenced below (degradation shift, cost-aware spot shift)
+# live in our app code; thresholds documented here for reproducibility:
+#   - shift 50% traffic to API when: self-hosted p99 > 2s OR error rate > 1%
+#     OR healthy replicas < 2
+#   - shift to API when spot price > 2x baseline (at 2x, spot $/token > API $/token)
+model_list:
+  - model_name: llm-prod
+    litellm_params:
+      model: hosted_vllm/llama-3.1-70b-awq
+      api_base: http://vllm-llama70b-awq.inference.svc:8000/v1
+  - model_name: llm-prod
+    litellm_params:
+      model: openai/gpt-4o
+      api_key: os.environ/OPENAI_API_KEY
+
+router_settings:
+  routing_strategy: latency-based-routing
+  health_check_interval: 5
+  fallbacks:
+    - llm-prod: ["openai/gpt-4o"]
+  cooldown_time: 60
+  num_retries: 2
+  timeout: 120
+
+litellm_settings:
+  max_parallel_requests: 48      # matches vLLM --max-num-seqs
+  queue_timeout: 10              # wait max 10s, then 429 / fail over

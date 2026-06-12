@@ -1,0 +1,26 @@
+# KEDA 2.20 — queue-depth + business-hours scaling for the AWQ fleet (config C/D)
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: vllm-llama70b-awq
+  namespace: inference
+spec:
+  scaleTargetRef:
+    name: vllm-llama70b-awq
+  minReplicaCount: 2            # warm floor — never cold-start (~$1K/mo of idle GPU)
+  maxReplicaCount: 24
+  cooldownPeriod: 600           # scale down slowly; reload takes minutes
+  triggers:
+    # predictive floor for the business-hours peak (1h early = load time + margin)
+    - type: cron
+      metadata:
+        timezone: Asia/Bangkok
+        start: 0 8 * * 1-5
+        end: 0 18 * * 1-5
+        desiredReplicas: "12"
+    # reactive backstop: queued requests per replica
+    - type: prometheus
+      metadata:
+        serverAddress: http://prometheus.monitoring:9090
+        query: sum(vllm:num_requests_waiting) / count(up{job="vllm"})
+        threshold: "15"
